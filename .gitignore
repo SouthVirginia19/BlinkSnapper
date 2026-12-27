@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Secrets and tokens
+.env
+*.token
+tokens.txt
+
+# Application data
+logs/
+blink_snaps/
+*.db
+*.sqlite
+*.sqlite3
+state.json
+snapshots.jsonl
+snapshots.csv
+changes.log
+report.html
+track_*.html
+
+# Binaries
+ffmpeg.exe
+*.exe
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
