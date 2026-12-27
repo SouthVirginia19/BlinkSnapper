@@ -50,3 +50,82 @@ snapshots, route tracking and change detection.
 git clone https://github.com/<USERNAME>/blink-friends-tracker.git
 cd blink-friends-tracker
 py -m pip install -r requirements.txt
+```
+Optional: place ffmpeg.exe next to main.py if you need voice messages and video orbs.
+Getting tokens
+
+Tokens can be extracted from the Blink web app:
+
+    Open https://web.blinkmap.com and sign in.
+
+    DevTools (F12) → Storage tab → Local Storage → https://web.blinkmap.com.
+
+    Find accessToken (wat-...) and refreshToken (watr-...).
+
+    accessToken lives for a few hours; refreshToken lets you renew it.
+
+Never commit tokens. Pass them via arguments or the environment variables
+BLINK_TOKEN, BLINK_REFRESH_TOKEN.
+Usage
+Web interface
+powershell
+
+py main.py
+
+Open http://127.0.0.1:5000/.
+Snapper
+
+One-shot snapshot:
+powershell
+
+py blink_snapper.py --token "wat-..." --once
+
+Track every 15 minutes with a filter for one person:
+powershell
+
+py blink_snapper.py --token "wat-..." --refresh-token "watr-..." --interval 900 --only "USER_ID_OR_USERNAME" --debug
+
+If --only has a single value, track_<key>.html is generated automatically.
+You can also specify the tracked user separately: --track-user "USER_ID_OR_USERNAME".
+
+Output goes to blink_snaps/:
+file	contents
+report.html	snapshot table: filter, sorting, STALE marker
+track_<key>.html	Leaflet map: route, points by time, last position
+snapshots.jsonl	full snapshot log (JSON Lines)
+snapshots.csv	same, for Excel
+changes.log	only NEW / MOVED + Google Maps links
+state.json	last known position per user
+Environment variables
+
+blink_snapper.py reads BLINK_TOKEN and BLINK_REFRESH_TOKEN if arguments are not passed:
+powershell
+
+$env:BLINK_TOKEN="wat-..."
+$env:BLINK_REFRESH_TOKEN="watr-..."
+py blink_snapper.py --interval 900
+
+Project structure
+text
+
+.
+├── main.py                  # Flask web server + API client
+├── blink_snapper.py         # snapshots, report, track
+├── accounts.py              # accounts and sessions
+├── timeline.py              # local snapshot database
+├── chat.py                  # chats and websockets
+├── templates/
+│   └── index.html           # map frontend
+├── requirements.txt
+├── .gitignore
+├── .env.example
+├── LICENSE
+└── README.md
+
+Security
+
+    logs/, blink_snaps/, *.db, *.jsonl, *.csv are gitignored.
+
+    Never commit tokens, sessionId, or personal data.
+
+    Before publishing, check accounts.py and other files for hardcoded credentials.
