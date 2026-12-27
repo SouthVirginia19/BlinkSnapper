@@ -108,19 +108,23 @@ py blink_snapper.py --interval 900
 Project structure
 text
 
+## Project structure
+
+```text
 .
-├── main.py                  # Flask web server + API client
-├── blink_snapper.py         # snapshots, report, track
-├── accounts.py              # accounts and sessions
-├── timeline.py              # local snapshot database
-├── chat.py                  # chats and websockets
+├── main.py              # Flask web server + API client
+├── blink_snapper.py     # snapshots, report, track
+├── accounts.py          # accounts and sessions
+├── timeline.py          # local snapshot database
+├── chat.py              # chats and websockets
 ├── templates/
-│   └── index.html           # map frontend
+│   └── index.html       # map frontend
 ├── requirements.txt
 ├── .gitignore
 ├── .env.example
 ├── LICENSE
 └── README.md
+```
 
 Security
 
