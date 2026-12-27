@@ -1,0 +1,1448 @@
+﻿<!DOCTYPE html>
+<html lang="en" data-account="{{ active_id }}">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Blink Friends Tracker v0.7</title>
+    <link rel="icon" href="https://blinkmap.com/favicon-32x32.png">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+    <style>
+        :root {
+            --primary: #7ddc9a;
+            --primary2: #43c96e;
+            --bg: #0b0f0d;
+            --surface: rgba(255, 255, 255, .06);
+            --surface2: rgba(255, 255, 255, .09);
+            --stroke: rgba(255, 255, 255, .08);
+            --text: #eef6f0;
+            --muted: #9ab0a2;
+            --danger: #ff6b6b;
+            --radius: 22px;
+            --blur: 20px;
+            --shadow: 0 12px 40px rgba(0, 0, 0, .35);
+            
+            --chat-sidebar: #181818;
+            --chat-bg: #000000;
+            --chat-bubble-me: #bfff00;
+            --chat-bubble-other: #2b2b2b;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; scrollbar-width: thin; scrollbar-color: var(--surface2) var(--bg); }
+        body { font-family: 'Inter', 'Segoe UI', Roboto, sans-serif; background: radial-gradient(circle at top left, #163222 0%, transparent 40%), radial-gradient(circle at bottom right, #102a1c 0%, transparent 40%), var(--bg); color: var(--text); min-height: 100vh; overflow-x: hidden; }
+        .app { display: grid; grid-template-columns: 320px 1fr; height: 100vh; overflow: hidden; }
+        .sidebar { padding: 24px; border-right: 1px solid var(--stroke); backdrop-filter: blur(var(--blur)); background: var(--surface); overflow-y: auto; display: flex; flex-direction: column; gap: 16px; }
+        .logo { font-size: 20px; font-weight: 700; color: var(--primary); margin-bottom: 2px; }
+        .card { background: var(--surface); border: 1px solid var(--stroke); backdrop-filter: blur(var(--blur)); border-radius: var(--radius); padding: 16px; }
+        .btn-group { display: flex; flex-direction: column; gap: 8px; }
+        button { padding: 12px; border: none; border-radius: 14px; cursor: pointer; background: linear-gradient(180deg, var(--surface2), var(--surface)); color: var(--text); border: 1px solid var(--stroke); font-weight: 600; transition: .2s; text-align: center; position: relative; overflow: hidden !important; touch-action: manipulation; }
+        button:hover { background: var(--primary); color: #000; transform: translateY(-2px); }
+        button.main-btn { background: linear-gradient(180deg, var(--primary), var(--primary2)); color: #08120b; }
+        #modal-content button.close-modal-btn { position: absolute; right: 16px; top: 16px; background: var(--surface2); border: 1px solid var(--stroke); color: var(--text); font-size: 18px; cursor: pointer; width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; line-height: 1; transition: 0.2s; z-index: 1000; }
+        #modal-content button.close-modal-btn:hover { background: var(--danger); color: white; }
+        .control-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; font-size: 14px; }
+        .switch { width: 44px; height: 24px; background: #3a413d; border-radius: 20px; position: relative; cursor: pointer; transition: none; flex-shrink: 0; overflow: hidden; }
+        .switch::after { content: ""; position: absolute; top: 3px; left: 4px; width: 18px; height: 18px; background: white; border-radius: 50%; transition: none; }
+        .switch.active { background: var(--primary); }
+        .switch.active::after { left: 22px; }
+        .switch, .switch:hover, .switch::after { animation: none; transform: none; }
+        button.switch:hover { background: #3a413d; }
+        button.switch.active:hover { background: var(--primary); }
+        .chat-read-setting { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; }
+        .chat-read-setting label { font-size: 12px; line-height: 1.4; color: var(--text); cursor: pointer; }
+        .chat-read-switch { padding: 0; border: 0; }
+        .chat-read-switch:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+        select { padding: 8px 12px; border: 1px solid var(--stroke); border-radius: 10px; background: #121815; color: var(--text); outline: none; width: 110px; cursor: pointer; font-family: inherit; appearance: none; background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e"); background-repeat: no-repeat; background-position: right 8px center; background-size: 14px; }
+        select:hover { border-color: var(--primary); }
+        select option { background: #121815; color: var(--text); padding: 10px; }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: var(--bg); }
+        ::-webkit-scrollbar-thumb { background: var(--surface2); border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+        .main { display: flex; flex-direction: column; overflow: hidden; padding: 16px; gap: 16px; }
+        .content-grid { display: grid; grid-template-columns: 40% 1fr; gap: 16px; flex: 1; min-height: 0; }
+        #map { border-radius: var(--radius); border: 1px solid var(--stroke); min-height: 250px; height: 100%; width: 100%; }
+        .table-wrap { overflow: auto; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--stroke); -webkit-overflow-scrolling: touch; }
+        table { width: 100%; border-collapse: collapse; font-size: 12px; min-width: 1050px; }
+        th { text-align: left; padding: 12px; color: var(--muted); font-size: 10px; text-transform: uppercase; position: sticky; top: 0; background: #0b0f0d; z-index: 10; }
+        td { padding: 12px; border-top: 1px solid var(--stroke); vertical-align: middle; }
+        tr:hover { background: rgba(255, 255, 255, .04); cursor: pointer; }
+        .my-user td { background: rgba(125, 220, 154, 0.08) !important; border-top: 1px solid var(--primary); }
+        .moved { color: var(--primary); font-weight: bold; }
+        .same { color: var(--muted); }
+        .new { color: #6ea8ff; }
+        .avatar-small { width: 40px; height: 40px; border-radius: 12px; object-fit: cover; }
+        .online-dot { width: 8px; height: 8px; background: var(--primary); border-radius: 50%; display: inline-block; margin-right: 5px; }
+        #progress-container { height: 6px; background: var(--surface2); border-radius: 10px; overflow: hidden; margin-top: 10px; }
+        #progress-bar { height: 100%; width: 0%; background: linear-gradient(90deg, var(--primary), var(--primary2)); transition: 0.3s; }
+        #modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.8); display: none; z-index: 9999; backdrop-filter: blur(10px); align-items: center; justify-content: center; padding: 16px; }
+        #modal-content { background: #121815; padding: 24px; border-radius: 24px; border: 1px solid var(--stroke); max-width: 600px; width: 100%; position: relative; max-height: 85vh; overflow-y: auto; transition: max-width 0.3s ease; }
+        .avatar-marker { width: 52px; height: 52px; border-radius: 50%; overflow: hidden; border: 3px solid white; box-shadow: var(--shadow); background: #111; }
+        .avatar-marker.online { border-color: #00ff66; }
+        .avatar-marker img { width: 100%; height: 100%; object-fit: cover; }
+        .avatar-placeholder { width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-weight: bold; color: white; text-transform: uppercase; }
+        .shimmer-active::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.08) 50%, transparent 100%); background-size: 200% 100%; animation: shimmer 1.2s infinite linear; z-index: 5; }
+        @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+        .avatar-placeholder.round { width: 100%; height: 100%; border-radius: 50%; font-size: 20px; }
+        .clicked-shimmer { overflow: hidden !important; position: relative !important; }
+        .clicked-shimmer::after { content: ""; position: absolute; top: 0; left: -75%; width: 50%; height: 100%; z-index: 10; background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.22) 50%, transparent 100%); animation: shimmer-once 0.5s ease-out forwards; pointer-events: none; }
+        @keyframes shimmer-once { 0% { left: -75%; } 100% { left: 125%; } }
+        .geo-form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 15px; }
+        .geo-form label { font-size: 11px; color: var(--muted); }
+        .geo-form input { width: 100%; padding: 8px; background: #000; border: 1px solid var(--stroke); border-radius: 8px; color: white; }
+        #mini-map { height: 350px; max-height: 50vh; border-radius: 15px; margin-bottom: 15px; border: 1px solid var(--primary); }
+        th:nth-child(1), td:nth-child(1) { position: sticky; left: 0; z-index: 20; background: #0b0f0d; }
+        th:nth-child(2), td:nth-child(2) { position: sticky; left: 64px; z-index: 20; background: #0b0f0d; border-right: 2px solid var(--stroke); }
+        th:nth-child(1), th:nth-child(2) { z-index: 30; }
+        .my-user td:nth-child(1), .my-user td:nth-child(2) { background: #122118 !important; }
+        .actions-cell-wrapper { display: flex; flex-direction: column; gap: 5px; width: 110px; }
+        .actions-cell-wrapper button { width: 100%; padding: 6px 10px; font-size: 10px; border-radius: 8px; text-align: center; }
+
+        
+        .chat-ui-wrapper { display: flex; width: 100%; height: 85vh; background: var(--chat-bg); border-radius: 20px; overflow: hidden; box-shadow: var(--shadow); border: 1px solid var(--stroke); }
+        .chat-sidebar-full { width: 320px; background: var(--chat-sidebar); border-right: 1px solid var(--stroke); display: flex; flex-direction: column; }
+        .chat-sidebar-header { padding: 20px 15px 10px 15px; display: flex; flex-direction: column; gap: 15px; }
+        .chat-title-row { display: flex; justify-content: space-between; align-items: center; font-size: 20px; font-weight: bold; color: white; }
+        .chat-list-container { flex: 1; overflow-y: auto; }
+        .chat-list-item { display: flex; align-items: center; padding: 12px 15px; cursor: pointer; border-bottom: 1px solid rgba(255,255,255,0.05); gap: 12px; }
+        .chat-list-item:hover { background: rgba(255,255,255,0.05); }
+        .chat-list-item.active { background: rgba(255,255,255,0.1); }
+        .chat-avatar { width: 48px; height: 48px; border-radius: 15px; object-fit: cover; }
+        .chat-info { flex: 1; overflow: hidden; }
+        .chat-name { font-weight: 600; color: white; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .chat-last-msg { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 4px; }
+        .chat-main-area { flex: 1; display: flex; flex-direction: column; background: var(--chat-bg); }
+        .chat-header { padding: 15px; display: flex; flex-direction: column; align-items: center; justify-content: center; border-bottom: 1px solid rgba(255,255,255,0.05); }
+        .chat-header-name { font-size: 16px; font-weight: bold; color: white; }
+        .chat-header-sub { font-size: 11px; color: var(--muted); margin-top: 4px; }
+        .chat-messages-container { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 15px; }
+        .msg-row { display: flex; width: 100%; }
+        .msg-row.me { justify-content: flex-end; }
+        .msg-row.other { justify-content: flex-start; align-items: flex-end; gap: 8px; }
+        .msg-avatar { width: 32px; height: 32px; border-radius: 10px; object-fit: cover; }
+        .msg-bubble { max-width: 65%; padding: 10px 14px; position: relative; font-size: 14px; line-height: 1.4; word-wrap: break-word; }
+        .msg-row.me .msg-bubble { background: var(--chat-bubble-me); color: black; border-radius: 18px 18px 4px 18px; font-weight: 500; }
+        .msg-row.other .msg-bubble { background: var(--chat-bubble-other); color: white; border-radius: 18px 18px 18px 4px; }
+        .msg-time { font-size: 10px; opacity: 0.6; margin-left: 8px; float: right; margin-top: 5px; }
+        .msg-row.me .msg-time { color: #333; }
+        .msg-row.other .msg-time { color: #aaa; }
+        .chat-input-area { padding: 15px 20px; background: #111; display: flex; align-items: center; gap: 8px; }
+        .chat-btn-icon { background: #222; border: none; width: 40px; height: 40px; border-radius: 50%; color: white; font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: 0.2s; flex-shrink: 0; }
+        .chat-btn-icon:hover { background: #333; }
+        .chat-input-box { flex: 1; background: #222; border: none; padding: 12px 18px; border-radius: 24px; color: white; font-size: 14px; outline: none; }
+
+        @media (max-width: 900px) {
+            .app { grid-template-columns: 1fr; height: auto; min-height: 100vh; overflow-y: auto; }
+            .sidebar { border-right: none; border-bottom: 1px solid var(--stroke); max-height: none; }
+            .main { height: auto; overflow: visible; }
+            .content-grid { grid-template-columns: 1fr !important; grid-template-rows: auto auto; min-height: auto; }
+            #map { height: 380px; }
+            .table-wrap { max-height: 450px; }
+        }
+        @media (max-width: 600px) {
+            .sidebar { padding: 16px; }
+            .main { padding: 12px; }
+            #map { height: 300px; }
+            #modal-content { padding: 16px; border-radius: 18px; }
+            .geo-form { grid-template-columns: 1fr; }
+            .geo-form div[style*="span 2"] { grid-column: span 1 !important; }
+        }
+    </style>
+    <link rel="stylesheet" href="/static/timeline.css">
+    <link rel="stylesheet" href="/static/chat.css?v=accounts3">
+    <script src="/static/map-settings.js?v=accounts3"></script>
+</head>
+
+<body>
+
+    <div class="app">
+        <div class="sidebar">
+            <div class="logo" id="logo-title" style="cursor:pointer;user-select:none;">Blink Friends Tracker</div>
+            <div style="font-size:10px; color:gray;">by elite-nick v0.7</div>
+            <details id="account-picker"><summary>Choose an account ▾</summary>
+                <div id="account-list"></div>
+                <form id="account-form"><strong>Add an account</strong>
+                    <fieldset class="token-types"><legend>Token type</legend>
+                        <label><input type="radio" name="auth_mode" value="provider" checked><span>Mobile</span></label>
+                        <label><input type="radio" name="auth_mode" value="web"><span>WEB</span></label>
+                    </fieldset>
+                    <label>Provider identifier<input type="password" name="provider" required autocomplete="off"></label>
+                    <label><span id="token-label">Static token</span><input type="password" name="token" required autocomplete="off"></label>
+                    <button type="submit">Add account</button>
+                    <button id="qr-sign-in" type="button" hidden>Sign in with QR code</button>
+                </form><small id="account-status" role="status"></small>
+            </details>
+
+            <div class="card">
+                <div class="control-row">
+                    <span>Map Visible</span>
+                    <div id="mapSwitch" class="switch active"></div>
+                </div>
+                <div class="control-row">
+                    <span>Auto Refresh</span>
+                    <div id="autoSwitch" class="switch"></div>
+                </div>
+                <div class="control-row" style="margin-bottom: 0;">
+                    <span>Refresh Interval</span>
+                    <select id="refresh-time">
+                        <option value="30000">30 sec</option>
+                        <option value="60000">1 min</option>
+                        <option value="300000">5 min</option>
+                        <option value="900000">15 min</option>
+                        <option value="3600000">1 hour</option>
+                    </select>
+                </div>
+                <div class="card" style="margin-top: 16px; padding: 12px; border: none; background: rgba(0,0,0,0.2);">
+                    <details id="extra-settings-details">
+                        <summary style="cursor: pointer; font-weight: bold; color: var(--primary);">⚙️ Extra Settings
+                        </summary>
+                        <div style="margin-top: 12px; display: flex; flex-direction: column; gap: 12px;">
+
+                            <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+                                <span style="font-size: 12px; color: var(--text);">Don't center on me after
+                                    update</span>
+                                <label>
+                                    <input type="checkbox" id="skip-center-my" style="accent-color:var(--primary);">
+                                </label>
+                            </div>
+
+                            <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+                                <span style="font-size: 12px; color: var(--text);">Center on a user from the
+                                    table</span>
+                                <label>
+                                    <input type="checkbox" id="center-on-click" style="accent-color:var(--primary);"
+                                        checked>
+                                </label>
+                            </div>
+
+                            <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+                                <span style="font-size: 12px; color: var(--text);">Export to TXT when updating a
+                                    map</span>
+                                <label>
+                                    <input type="checkbox" id="enable-export" style="accent-color:var(--primary);">
+                                </label>
+                            </div>
+
+                            <label class="control-row" for="record-timeline">Record timeline
+                                <input type="checkbox" id="record-timeline">
+                            </label>
+                            <div><button type="button" id="save-start-view">Use current map view on startup</button>
+                                <small id="view-status" role="status"></small></div>
+                            <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px;">
+                                <button type="button" id="load-tail-previews" style="width: 100%;">Load Marker Tails previews</button>
+                            </div>
+
+                        </div>
+                    </details>
+                </div>
+            </div>
+
+            <div class="btn-group">
+                <button class="main-btn" onclick="loadData()">🔄 Refresh Map</button>
+                <button id="timeline-toggle" aria-controls="timeline-panel" aria-expanded="false">View timeline</button>
+                <button class="main-btn" onclick="openFullChatsUI()" style="background: linear-gradient(180deg, #bfff00, #9ecc00); color: black;">💬 Chats</button>
+            </div>
+
+            <div class="card" style="font-size: 13px;">
+                <div id="status">API status: Loading...</div>
+                <div id="count">Users: Loading...</div>
+                <div id="progress-text" style="font-size: 11px; margin-top: 10px; color: var(--muted);">Ready</div>
+                <div id="progress-container">
+                    <div id="progress-bar"></div>
+                </div>
+                <div id="updated" style="margin-top: 10px; font-size: 11px; color: var(--muted);"></div>
+            </div>
+
+            <div id="sim-progress-block" onclick="openSimStatusModal()"
+                style="display: none; background: var(--surface2); padding: 15px; border-radius: 12px; margin-top: 15px; cursor: pointer; border: 1px solid var(--primary); transition: transform 0.2s;">
+                <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
+                    <span style="font-size: 12px; font-weight: bold;">🚗 Simulation Active</span>
+                    <span id="sim-percent-text" style="font-size: 12px; color: var(--primary);">0%</span>
+                </div>
+                <div style="width: 100%; background: #eee; height: 8px; border-radius: 4px; overflow: hidden;">
+                    <div id="sim-progress-bar"
+                        style="width: 0%; height: 100%; background: var(--primary); transition: width 0.3s;"></div>
+                </div>
+                <p style="font-size: 10px; color: var(--muted); margin-top: 5px; text-align: center;">Click on this
+                    block to manage route</p>
+            </div>
+
+            <div id="secret-btn-group"
+                style="display:none; flex-direction:column; gap:8px; opacity:0; transform:translateY(-8px); transition:opacity 0.35s ease, transform 0.35s ease;">
+                <button onclick="openGeoModal()">📍 Set My Location</button>
+                <button onclick="openRouteModal()">🚗 Create Route Simulation</button>
+                <button onclick="sendSteps()">👟 Send Steps</button>
+            </div>
+
+            <div class="card" style="padding: 12px 16px;">
+                <div
+                    style="font-size: 13px; font-weight: bold; margin-bottom: 10px; text-align: center; color: var(--text);">
+                    🏆 Top Steps</div>
+                <div style="display: flex; gap: 8px;">
+                    <button onclick="viewStepsTop('day')"
+                        style="flex: 1; padding: 10px 0; font-size: 11px;">Day</button>
+                    <button onclick="viewStepsTop('week')"
+                        style="flex: 1; padding: 10px 0; font-size: 11px;">Week</button>
+                    <button onclick="viewStepsTop('month')"
+                        style="flex: 1; padding: 10px 0; font-size: 11px;">Month</button>
+                </div>
+            </div>
+
+            <div class="btn-group">
+                <a href="https://github.com/elite-nick/blink_friends_tracker/blob/main/stuff/stickers_table.md"
+                    target="_blank" style="text-decoration: none;">
+                    <button style="width: 100%;">🔗 List All Audio-Stickers</button>
+                </a>
+                <a href="https://github.com/elite-nick/blink_friends_tracker" target="_blank"
+                    style="text-decoration: none;">
+                    <button style="width: 100%;">🔗 Github Page</button>
+                </a>
+            </div>
+        </div>
+
+        <div class="main">
+            <div class="content-grid">
+                <div id="map"></div>
+
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Avatar</th>
+                                <th>User (ID)</th>
+                                <th>Lat</th>
+                                <th>Lon</th>
+                                <th>Movement</th>
+                                <th>Time on Place</th>
+                                <th>Idle</th>
+                                <th>Battery</th>
+                                <th>Acc.</th>
+                                <th>Last Update</th>
+                                <th>Last Online</th>
+                                <th>Place Type</th>
+                                <th>Marker Tail</th>
+                                <th>Actions</th>
+                                <th>JSON</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+            <section id="timeline-panel" hidden aria-label="Timeline">
+                <div class="timeline-tools">
+                    <strong>Timeline</strong>
+                    <form id="timeline-jump"><input type="datetime-local" step="1" required aria-label="Snapshot date and time"><button>Go</button></form>
+                    <button id="timeline-delete" disabled>Delete snapshot</button>
+                    <button id="timeline-close">Back to live map</button>
+                </div>
+                <small id="timeline-status" role="status"></small>
+                <div id="timeline-scroll" tabindex="0" aria-label="Saved snapshots"><div id="timeline-track"></div></div>
+            </section>
+        </div>
+    </div>
+
+    <div id="modal" onclick="if(event.target==this) closeModal()">
+        <div id="modal-content">
+            <button class="close-modal-btn" onclick="closeModal()">✕</button>
+            <div id="modal-body"></div>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <script type="module">
+        import Geohash from 'https://cdn.jsdelivr.net/npm/latlon-geohash@2.0.0';
+        window.Geohash = Geohash;
+</script>
+
+    <script>
+        let sendReadReceipts = true;
+
+        function saveSettings() {
+            const settings = {
+                mapVisible: document.getElementById("mapSwitch").classList.contains("active"),
+                autoRefresh: document.getElementById("autoSwitch").classList.contains("active"),
+                refreshInterval: document.getElementById("refresh-time").value,
+                skipCenterMy: document.getElementById("skip-center-my").checked,
+                centerOnClick: document.getElementById("center-on-click").checked,
+                recordTimeline: document.getElementById("record-timeline").checked,
+                enableExport: document.getElementById("enable-export").checked,
+                sendReadReceipts,
+                detailsOpen: document.getElementById("extra-settings-details").open
+            };
+            writeCookie('blinkSettings', settings);
+        }
+
+        function loadSettings() {
+            const saved = readCookie('blinkSettings') || localStorage.getItem('blinkSettings');
+            if (saved) {
+                try {
+                    const settings = typeof saved === 'string' ? JSON.parse(saved) : saved;
+                    if (typeof saved === 'string') writeCookie('blinkSettings',settings);
+
+                    if (settings.mapVisible === false) {
+                        document.getElementById("mapSwitch").classList.remove("active");
+                        document.getElementById("map").style.display = "none";
+                        if (window.innerWidth > 900) {
+                            document.querySelector(".content-grid").style.gridTemplateColumns = "1fr";
+                        }
+                    }
+
+                    if (settings.autoRefresh) {
+                        document.getElementById("autoSwitch").classList.add("active");
+                    } else {
+                        document.getElementById("autoSwitch").classList.remove("active");
+                    }
+
+                    if (settings.refreshInterval) document.getElementById("refresh-time").value = settings.refreshInterval;
+                    if (settings.skipCenterMy !== undefined) document.getElementById("skip-center-my").checked = settings.skipCenterMy;
+                    if (settings.centerOnClick !== undefined) document.getElementById("center-on-click").checked = settings.centerOnClick;
+                    document.getElementById("record-timeline").checked = settings.recordTimeline === true;
+                    if (settings.enableExport !== undefined) document.getElementById("enable-export").checked = settings.enableExport;
+                    sendReadReceipts = settings.sendReadReceipts !== false;
+                    if (settings.detailsOpen) document.getElementById("extra-settings-details").open = true;
+
+                } catch (e) { console.error("Error loading settings", e); }
+            }
+        }
+
+        let currentAudio = null;
+        let simulationActive = false;
+        let currentRoutePoints = [];
+        let autoTimer = null;
+        let progressInterval = null;
+        let myCurrentLocation = null;
+        let stickersData = [];
+        let currentAccCircle = null;
+
+
+        let currentOpenChatId = null;
+        let currentChatAvatar = "";
+
+
+        function playSound(url) {
+            if (currentAudio) currentAudio.pause();
+            if (url && url !== '---') {
+                currentAudio = new Audio(url);
+                if (activeChat) managePlayback(currentAudio);
+                currentAudio.play();
+            } else {
+                alert("This sticker dont have a audio :(");
+            }
+        }
+
+        const startupView=savedView();
+        let keepStartupView=Boolean(startupView);
+        const map=L.map('map').setView(startupView?[startupView.lat,startupView.lng]:[55.75141,37.61895],startupView?.zoom ?? 11);
+        document.getElementById('save-start-view').onclick=()=>{
+            const point=map.getCenter().wrap();
+            writeCookie('blinkStartView',{lat:point.lat,lng:point.lng,zoom:map.getZoom()});
+            document.getElementById('view-status').textContent='Saved for the next page load.';
+        };
+        document.getElementById('load-tail-previews').onclick = loadTailPreviews;
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
+        let markersLayer = L.layerGroup().addTo(map);
+
+        const autoSwitch = document.getElementById("autoSwitch");
+        const mapSwitch = document.getElementById("mapSwitch");
+
+        autoSwitch.onclick = () => {
+            autoSwitch.classList.toggle("active");
+            scheduleNextRefresh();
+            saveSettings();
+        };
+
+        mapSwitch.onclick = () => {
+            mapSwitch.classList.toggle("active");
+            const isVisible = mapSwitch.classList.contains("active");
+            const mapEl = document.getElementById("map");
+            const gridEl = document.querySelector(".content-grid");
+
+            mapEl.style.display = isVisible ? "block" : "none";
+            if (window.innerWidth > 900) {
+                gridEl.style.gridTemplateColumns = isVisible ? "40% 1fr" : "1fr";
+            } else {
+                gridEl.style.gridTemplateColumns = "1fr";
+            }
+
+            if (isVisible) setTimeout(() => map.invalidateSize(), 200);
+            map.closePopup();
+            saveSettings();
+        };
+
+        document.getElementById("refresh-time").onchange = () => { scheduleNextRefresh(); saveSettings(); };
+        document.getElementById("skip-center-my").onchange = saveSettings;
+        document.getElementById("center-on-click").onchange = saveSettings;
+        document.getElementById("enable-export").onchange = saveSettings;
+        document.getElementById("record-timeline").onchange = saveSettings;
+        loadSettings();
+        document.getElementById("extra-settings-details").addEventListener("toggle", saveSettings);
+
+        window.addEventListener('resize', () => {
+            map.invalidateSize();
+        });
+
+        function formatBattery(val) {
+            if (val == null) return "";
+            return (val < 0) ? `⚡ Charging ${Math.abs(val)}%` : `🔋 ${val}%`;
+        }
+
+        function formatDuration(seconds) {
+            if (isNaN(seconds) || seconds < 0) return "0s";
+            seconds = Math.floor(seconds);
+            const h = Math.floor(seconds / 3600);
+            const m = Math.floor((seconds % 3600) / 60);
+            const s = seconds % 60;
+            return `${h}h ${m}m ${s}s`;
+        }
+
+        function formatPlaceType(type) {
+            const types = { 0: "❌ Nothing", 1: "🏠 Home", 2: "💼 Work", 3: "🧑‍🏫 School", 5: "🚗 On way", 6: "✈️ Airport", 7: "🌙 Sleepover" };
+            return types[type] || "❓ Unknown (" + type + ")";
+        }
+
+        function startProgress() {
+            let p = 0;
+            const bar = document.getElementById("progress-bar");
+            const txt = document.getElementById("progress-text");
+            bar.style.width = "0%";
+            clearInterval(progressInterval);
+            progressInterval = setInterval(() => {
+                if (p < 90) { p += Math.random() * 7; bar.style.width = p + "%"; txt.innerText = "Loading: " + Math.floor(p) + "%"; }
+            }, 200);
+        }
+
+        function finishProgress() {
+            clearInterval(progressInterval);
+            document.getElementById("progress-bar").style.width = "100%";
+            document.getElementById("progress-text").innerText = "Update Complete";
+        }
+
+        let latestMap = null;
+        let loadingMap = false;
+        async function loadData() {
+            if (loadingMap) return;
+            loadingMap = true;
+            const trigger = window.event && window.event.currentTarget ? window.event.currentTarget : null;
+            if (trigger?.classList) trigger.classList.add('shimmer-active');
+
+            const exportEnabled = document.getElementById('enable-export').checked;
+
+            startProgress();
+            try {
+                const record = document.getElementById('record-timeline').checked;
+                const options = record ? {method: 'POST', headers: {'Content-Type':'application/json'},
+                    body: JSON.stringify({positions: Object.fromEntries(lastPositions)})} : {};
+                const r = await appFetch(`/markers?export=${exportEnabled}`, options);
+                const resp = await r.json();
+
+                if (!resp.data) throw new Error("No data in response");
+
+                if (resp.status !== 200) throw new Error('API status: ' + resp.status);
+                latestMap = resp;
+                const data = resp.data;
+                if (data.my_marker) {
+                    myCurrentLocation = {
+                        id: String(data.my_marker.account.id),
+                        lat: data.my_marker.geo.latitude,
+                        lon: data.my_marker.geo.longitude,
+                        acc: data.my_marker.geo.accuracy || 1,
+                        charge: data.my_marker.geo.charge || 80
+                    };
+                }
+                updatePositions(resp);
+                timelineView.onRefresh(resp);
+                if (resp.timeline_error) document.getElementById("status").textContent = resp.timeline_error;
+            } catch (e) {
+                console.error("LoadData Error:", e);
+                document.getElementById("status").textContent = e.message;
+            } finally {
+                if (trigger?.classList) trigger.classList.remove('shimmer-active');
+                finishProgress();
+                loadingMap = false;
+                scheduleNextRefresh();
+            }
+        }
+
+        function updatePositions(resp) {
+            const positions = resp.positions || {};
+            const data = resp.data;
+            for (const user of [data.my_marker, ...(data.markers || [])].filter(Boolean)) {
+                const id = String(user.account.id);
+                const {latitude: lat, longitude: lon} = user.geo;
+                const last = lastPositions.get(id);
+                const same = last && last.lat === lat && last.lon === lon;
+                const state = positions[id] || {movement: same ? 'Same' : last ? 'Moved' : 'New',
+                                                since: same ? last.since : resp.captured};
+                positions[id] = state;
+                lastPositions.set(id, {lat, lon, since: state.since});
+            }
+            resp.positions = positions;
+        }
+
+        function renderMap(resp) {
+            if (currentAccCircle) {
+                map.removeLayer(currentAccCircle);
+                currentAccCircle = null;
+            }
+
+            markersLayer.clearLayers();
+            const tbody = document.getElementById("tbody");
+            tbody.innerHTML = "";
+
+            const statusDiv = document.getElementById("status");
+            statusDiv.innerHTML = resp.status === 200 ? "API status: <span style='color:var(--primary)'>200 (OK)</span>" : "API status: <span style='color:var(--danger)'>" + resp.status + "</span>";
+            document.getElementById("updated").innerText = "Last info: " + resp.updated_at;
+
+            const data = resp.data;
+            const markersList = data.markers || [];
+            document.getElementById("count").innerText = "Users: " + markersList.length;
+
+            if (data.my_marker) {
+                addUserRow(data.my_marker, true, resp);
+                keepStartupView=false;
+            }
+
+            markersList.forEach(u => addUserRow(u, false, resp));
+
+
+            setTimeout(() => map.invalidateSize(), 500);
+        }
+
+        function avatarPlaceholder(name, id, cls, round = false) {
+            const colors = ['#f44336', '#9c27b0', '#3f51b5', '#00bcd4', '#4caf50', '#ff9800'];
+            const element = document.createElement('div');
+            element.className = 'avatar-placeholder '+cls+(round?' round':'');
+            const index = /^\d+$/.test(String(id)) ? Number(BigInt(id) % BigInt(colors.length)) : 0;
+            element.style.backgroundColor = colors[index];
+            element.textContent = (Array.from((name || '').trim())[0] || '?').toLocaleUpperCase();
+            return element;
+        }
+
+        function getAvatarHtml(acc, className = "avatar-small", isRound = false) {
+            const avatar = acc.avatar_thumbnail || acc.avatar;
+            if (avatar) {
+                return `<img src="${avatar}" class="${className}">`;
+            }
+            return avatarPlaceholder(acc.username, acc.id, className, isRound).outerHTML;
+        }
+
+        const lastPositions = new Map();
+
+        function addUserRow(user, isMy, resp) {
+            const acc = user.account || {};
+            const geo = user.geo || {};
+            const cust = user.customization || {};
+            const lat = geo.latitude, lon = geo.longitude;
+            const entryTime = geo.first_entry || "";
+            const online = acc.online_now === true;
+
+            const {movement, since} = resp.positions[String(acc.id)];
+            const idleStart = Number(geo.first_entry_ts) * 1000 || since;
+            const idleStr = formatDuration(Math.max(0, (resp.captured - idleStart) / 1000));
+
+            const icon = L.divIcon({
+                html: `<div class="avatar-marker ${online ? 'online' : ''}">${getAvatarHtml(acc, '', true)}</div>${isMy?'':movementBadge(geo)}`,
+                className: "", iconSize: [52, 52], iconAnchor: [26, 26]
+            });
+            const marker = L.marker([lat, lon], { icon }).addTo(markersLayer);
+            const tr = document.createElement("tr");
+            tr.dataset.userId = acc.id;
+            tr.marker = marker;
+
+            const popupContent = `
+                <div style="text-align:center; min-width:100px;">
+                    <b>${acc.username}</b><br>
+					<div style="font-size:10px; color:gray; margin-top:5px;">Name: ${acc.name || "Not set :("}</div>
+                    <div style="margin-top:8px; display:inline-block; border-radius:12px; overflow:hidden;">
+                        ${getAvatarHtml(acc, '', false)}
+                    </div>
+                    <div style="margin-top:5px;">${formatPlaceType(geo.place_type)}</div>
+                    <div style="margin-top:5px; font-size: 11px;">Idle: <b style="color:var(--primary)">${idleStr}</b></div>
+                    <div style="margin-top:5px;"><a href="https://www.google.com/maps?q=${lat},${lon}" target="_blank">Link to GMaps</a></div>
+                    <div style="margin-top:5px;"><a href="https://yandex.ru/maps/?pt=${lon},${lat}&z=16&l=map" target="_blank">Link to YandexMaps</a></div>
+                </div>
+            `;
+            marker.bindPopup(popupContent);
+            marker.on('popupopen', function () {
+                const popup = marker.getPopup();
+                const img = popup.getElement().querySelector('img');
+
+                if (img && !img.complete) {
+                    img.onload = function () {
+                        popup.update();
+                    };
+                }
+            });
+
+            marker.on('click', function () {
+                if (currentAccCircle) {
+                    map.removeLayer(currentAccCircle);
+                }
+
+                const accRadius = geo.accuracy || 1;
+                currentAccCircle = L.circle([lat, lon], {
+                    radius: accRadius,
+                    color: 'var(--primary)',
+                    fillColor: 'var(--primary)',
+                    fillOpacity: 0.15,
+                    weight: 1
+                }).addTo(map);
+
+                const row = document.querySelector(`tr[data-user-id="${acc.id}"]`);
+                if (row) {
+                    row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    const originalBg = row.style.backgroundColor;
+                    row.style.backgroundColor = 'rgba(125, 220, 154, 0.3)';
+                    row.style.transition = 'background-color 0.5s ease';
+                    setTimeout(() => {
+                        row.style.backgroundColor = originalBg;
+                    }, 2000);
+                }
+            });
+
+            if (isMy) {
+                const skipCenter = document.getElementById('skip-center-my').checked;
+                if (!skipCenter && !keepStartupView) {
+                    map.setView([lat, lon], 14);
+                    marker.openPopup();
+                }
+            }
+
+            if (isMy) tr.className = "my-user";
+
+            tr.innerHTML = `
+                <td>${getAvatarHtml(acc)}</td>
+                <td>
+                    <b>${acc.username}</b><br>
+                    <b>Name: ${acc.name || "Not set :("}</b><br>
+                    <small style="color:var(--muted)">ID: ${acc.id}</small>
+                    ${online ? '<br><span style="color:var(--primary); font-size:10px">● ONLINE</span>' : ''}
+                </td>
+                <td><small>${lat}</small></td>
+                <td><small>${lon}</small></td>
+                <td>${movement}</td>
+                <td style="color: var(--primary); font-weight: bold;">${entryTime}</td>
+                <td>${idleStr}</td>
+                <td>${formatBattery(geo.charge)}</td>
+                <td>${geo.accuracy ?? ""}</td>
+                <td><small>${geo.last_update || ""}</small></td>
+                <td><small>${acc.last_online || ""}</small></td>
+                <td>${formatPlaceType(geo.place_type)}</td>
+                <td class="marker-tail"></td>
+                <td>
+                    <div class="actions-cell-wrapper">
+                        <button onclick="event.stopPropagation(); viewFriends('${acc.id}')">Friends</button>
+                        ${!isMy ? `<button onclick="event.stopPropagation(); sendStickerPrompt('${acc.id}')">Send Sticker 🎧</button>` : ''}
+                        ${!isMy ? `<button onclick="event.stopPropagation(); startBuzz('${acc.id}', ${lat},${lon})">Send Buzz ⚡</button>` : ''}
+                    </div>
+                </td>
+                <td>
+                    <details><summary>Open</summary><pre style="font-size:10px; background:#000; padding:10px; border-radius:10px; max-height:150px; overflow:auto;"></pre></details>
+                </td>
+            `;
+            tr.querySelector("pre").textContent = JSON.stringify(user, null, 2);
+            tr.onclick = () => {
+                const shouldCenter = document.getElementById('center-on-click').checked;
+
+                markersLayer.eachLayer(layer => {
+                    if (layer instanceof L.Marker) layer.setZIndexOffset(0);
+                });
+
+                if (tr.marker) {
+                    tr.marker.setZIndexOffset(1000);
+                    if (shouldCenter) {
+                        map.setView([lat, lon], 16);
+                        if (window.innerWidth <= 900) {
+                            document.getElementById('map').scrollIntoView({ behavior: 'smooth' });
+                        }
+                    }
+                    tr.marker.fire('click');
+                    tr.marker.openPopup();
+                }
+            };
+            document.getElementById("tbody").appendChild(tr);
+            prepareMarkerTail(tr.querySelector(".marker-tail"),cust.marker_tail);
+        }
+
+        function scheduleNextRefresh() {
+            clearTimeout(autoTimer);
+            if (!autoSwitch.classList.contains("active")) return;
+            autoTimer = setTimeout(loadData, Number(document.getElementById("refresh-time").value));
+        }
+
+        function viewFriends(id) {
+            appFetch(`/friends/${id}`).then(r => r.json()).then(data => {
+                let html = "<h3>Friends List</h3><div style='margin-top:15px'>";
+                data.account_friends.forEach(f => {
+                    html += `<div style="display:flex; gap:12px; margin-bottom:12px; align-items:center; background:var(--surface2); padding:10px; border-radius:15px">
+                ${getAvatarHtml(f, 'avatar-small')}
+                <div><b>${f.username}</b><br><small style="color:var(--muted)">Name: ${f.name || "Not set :("}</small></div>
+            </div>`;
+                });
+                html += "</div>";
+                showModal(html);
+            });
+        }
+
+        async function sendStickerPrompt(userId, forceRefresh = false) {
+            showModal(`<div style="text-align:center; padding: 20px;"><h3>⏳ Loading Stickers from GitHub...</h3></div>`);
+
+            try {
+                await ensureStickersLoaded(forceRefresh);
+            } catch (e) {
+                showModal('<h3>Could not load stickers</h3>');
+                return;
+            }
+
+            let html = `<h3>Send Sticker</h3>
+                <div style="display: flex; gap: 10px; margin-bottom: 15px;">
+                    <button class="main-btn" onclick="sendManualSticker('${userId}')" style="flex: 1;">🔢 Type ID Sticker</button>
+                    <button class="main-btn" onclick="sendStickerPrompt('${userId}', true)" style="flex: 1; background: #607d8b;">🔄 Refresh list</button>
+                </div>
+                <div style="display:grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; max-height: 400px; overflow-y: auto; padding-right: 5px;">`;
+
+            stickersData.forEach(st => {
+                html += `<div style="text-align:center; background:var(--surface2); padding:10px; border-radius:10px; border: 1px solid var(--stroke); display: flex; flex-direction: column; justify-content: space-between; align-items: center;">
+                    <img src="${st.img}" width="60" style="object-fit: contain; margin-bottom: 5px; cursor: pointer;" onclick="sendStickerApi('${userId}', ${st.id})" alt="sticker">
+                    <small style="font-size:10px; color: var(--text); margin-bottom: 8px;">${st.name} (${st.emoji})</small>
+                    <button onclick="playSound('${st.audio}')" style="width: 100%; padding: 6px; font-size: 10px; border-radius: 8px;">🔊 Preview</button>
+                </div>`;
+            });
+
+            html += `</div>`;
+            showModal(html);
+        }
+
+        function sendManualSticker(userId) {
+            const sid = prompt("Enter sticker ID:");
+            if (!sid) return;
+            sendStickerApi(userId, Number(sid));
+        }
+
+        function sendStickerApi(userId, sid) {
+            const count = prompt("Enter count:", "1");
+            if (!count) return;
+
+            appFetch(`/send_sticker/${userId}`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ sticker_id: Number(sid), count: Number(count) })
+            }).then(r => r.json()).then(resp => {
+                alert(resp.ok ? "✅ Sent!" : "❌ Error! Try again or type exist sticker");
+                closeModal();
+            });
+        }
+
+        function sendSteps() {
+            const s = prompt("Enter steps to send?");
+            if (!s) return;
+            appFetch("/send_steps", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ steps: Number(s) })
+            }).then(r => r.json()).then(resp => {
+                alert(resp.status === 200 ? "✅ Steps sent!" : "❌ Error!");
+            });
+        }
+
+        function viewStepsTop(period = 'day') {
+            appFetch(`/steps_top?period=${period}`).then(r => r.json()).then(data => {
+                let titles = { 'day': 'Today\'s', 'week': 'This Week\'s', 'month': 'This Month\'s' };
+                let html = `<h3>🏆 ${titles[period]} Leaderboard</h3><br>`;
+
+                if (data.my_stats) {
+                    html += `<div style="padding:15px; background:rgba(125,220,154,0.1); border:1px solid var(--primary); border-radius:15px; margin-bottom:20px">
+                    <b>YOU (#${data.my_stats.position})</b>: ${data.my_stats.steps} steps / ${data.my_stats.kilometers.toFixed(2)} km
+                </div>`;
+                }
+                if (data.friends_stats) {
+                    data.friends_stats.forEach(f => {
+                        html += `<div style="display:flex; justify-content:space-between; padding:8px; border-bottom:1px solid var(--stroke)">
+                        <span>${f.position}. ${f.account.username}</span>
+                        <b>${f.steps} steps</b>
+                    </div>`;
+                    });
+                }
+                showModal(html);
+            });
+        }
+
+        function refreshSession() {
+            appFetch("/refresh_session", { method: "POST" }).then(r => r.json()).then(d => alert(d.success ? "✅ Session Refresh OK" : (d.error || "❌ Failed")));
+        }
+
+        function showModal(html, customMaxWidth = '600px', resetPadding = false) {
+            stopChat();
+            const content = document.getElementById("modal-content");
+            content.style.maxWidth = customMaxWidth;
+            content.style.padding = resetPadding ? "0" : "24px";
+            document.getElementById("modal-body").innerHTML = html;
+            document.getElementById("modal").style.display = "flex";
+        }
+
+        function closeModal() { stopChat(); document.getElementById("modal").style.display = "none"; }
+
+        document.addEventListener('click', function (e) {
+            const target = e.target.closest('button, .switch');
+
+            if (target && !target.matches('.switch,.close-modal-btn,.dialog-close,.leaflet-popup-close-button')) {
+                target.classList.remove('clicked-shimmer');
+                void target.offsetWidth;
+                target.classList.add('clicked-shimmer');
+
+                target.addEventListener('animationend', () => {
+                    target.classList.remove('clicked-shimmer');
+                }, { once: true });
+            }
+        }, true);
+
+        async function startBuzz(userId, fLat, fLon) {
+            let count = prompt("How many notifications send? (Limit 1-5)", "1");
+
+            if (count === null) return;
+
+            count = parseInt(count);
+            if (isNaN(count) || count < 1 || count > 5) {
+                alert("Please enter a number between 1 and 5");
+                return;
+            }
+
+            const forceTeleport = confirm("Force Notifications? (Jump to Friend and Back)");
+
+            try {
+                if (forceTeleport && myCurrentLocation) {
+                    await appFetch("/update_geo", {
+                        method: "POST", headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            lat: fLat, lon: fLon,
+                            geohash: window.Geohash.encode(fLat, fLon, 8),
+                            accuracy: 1, charge: myCurrentLocation.charge
+                        })
+                    });
+                    await new Promise(res => setTimeout(res, 1200));
+                }
+
+                const response = await appFetch(`/buzz/${userId}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ count: count })
+                });
+
+                const result = await response.json();
+
+                if (forceTeleport && myCurrentLocation) {
+                    await appFetch("/update_geo", {
+                        method: "POST", headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            lat: myCurrentLocation.lat, lon: myCurrentLocation.lon,
+                            geohash: window.Geohash.encode(myCurrentLocation.lat, myCurrentLocation.lon, 8),
+                            accuracy: myCurrentLocation.acc, charge: myCurrentLocation.charge
+                        })
+                    });
+                    loadData();
+                }
+
+                if (result.success) {
+                    alert("✅ Sent!");
+                }
+            } catch (e) {
+                console.error("Buzz error: ", e);
+                alert("❌ Error!");
+            }
+        }
+
+        let miniMap = null;
+        let selectedMarker = null;
+
+        function openGeoModal() {
+            const html = `
+                <h3>Set Custom Location</h3>
+                <p style="font-size: 12px; color: var(--muted); margin-bottom: 10px;">Click on map!</p>
+                <div id="mini-map"></div>
+                <div class="geo-form">
+                    <div style="display:flex; flex-direction:column; gap:5px;">
+                        <label>Accuracy (m)</label>
+                        <input type="number" id="geo-acc" value="1" style="padding:9px 11px; background:#0b0f0d; border:1px solid var(--stroke); border-radius:10px; color:white; font-size:13px; outline:none; width:100%;">
+                    </div>
+                    <div style="display:flex; flex-direction:column; gap:5px;">
+                        <label>Battery Charge (%)</label>
+                        <div style="display:flex; gap:8px; align-items:center;">
+                            <input type="number" id="geo-charge" value="85" style="flex:1; min-width:0; padding:9px 11px; background:#0b0f0d; border:1px solid var(--stroke); border-radius:10px; color:white; font-size:13px; outline:none;">
+                            <label style="display:flex; align-items:center; gap:5px; padding:0 12px; background:#0b0f0d; border:1px solid var(--stroke); border-radius:10px; cursor:pointer; font-size:14px; white-space:nowrap; height:39px;">
+                                <input type="checkbox" id="geo-charging" style="accent-color:var(--primary);"> &#9889;
+                            </label>
+                        </div>
+                    </div>
+                    <div style="display:flex; flex-direction:column; gap:5px;">
+                        <label>Altitude</label>
+                        <input type="number" id="geo-alt" value="0" style="padding:9px 11px; background:#0b0f0d; border:1px solid var(--stroke); border-radius:10px; color:white; font-size:13px; outline:none; width:100%;">
+                    </div>
+                    <div style="display:flex; flex-direction:column; gap:5px;">
+                        <label>Speed (km/h)</label>
+                        <input type="number" id="geo-speed" value="0" style="padding:9px 11px; background:#0b0f0d; border:1px solid var(--stroke); border-radius:10px; color:white; font-size:13px; outline:none; width:100%;">
+                    </div>
+                </div>
+                <button class="main-btn" onclick="submitGeo()" style="width: 100%; margin-top: 20px;">🚀 Send Location Data</button>
+            `;
+            showModal(html, '850px');
+
+            setTimeout(() => {
+                miniMap = L.map('mini-map').setView(map.getCenter(), map.getZoom());
+                L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(miniMap);
+
+                miniMap.on('click', (e) => {
+                    if (selectedMarker) miniMap.removeLayer(selectedMarker);
+                    selectedMarker = L.marker(e.latlng).addTo(miniMap);
+                    miniMap.selectedLat = e.latlng.lat;
+                    miniMap.selectedLon = e.latlng.lng;
+                });
+            }, 200);
+        }
+
+        async function submitGeo() {
+            if (!miniMap || miniMap.selectedLat == null) {
+                alert("Please click on the map first!");
+                return;
+            }
+
+            let chargeVal = parseInt(document.getElementById('geo-charge').value);
+            const isCharging = document.getElementById('geo-charging').checked;
+
+            if (isCharging && chargeVal > 0) {
+                chargeVal = -chargeVal;
+            }
+
+            const payload = {
+                lat: miniMap.selectedLat,
+                lon: miniMap.selectedLon,
+                geohash: Geohash.encode(miniMap.selectedLat, miniMap.selectedLon, 8),
+                accuracy: document.getElementById('geo-acc').value,
+                altitude: Number(document.getElementById('geo-alt').value),
+                speed: Number(document.getElementById('geo-speed').value)/3.6,
+                charge: chargeVal
+            };
+
+            try {
+                const r = await appFetch("/update_geo", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!r.ok) throw new Error(`HTTP error! status: ${r.status}`);
+
+                const res = await r.json();
+
+                if (res.result === 1) {
+                    alert("✅ Success!");
+                    closeModal();
+                    loadData();
+                } else {
+                    alert("❌ Error: " + (res.error || "Unknown"));
+                }
+            } catch (e) {
+                console.error("Fetch error:", e);
+                alert("❌ Error: " + e.message);
+            }
+        }
+
+        async function openRouteModal() {
+            const html = `
+                <h3>Route Simulator</h3>
+                <p style="font-size: 11px; color: var(--muted);">1. Click the starting point on the map. 2. Click the ending point on the map. 3. The route will be created automatically, and the route emulation button will appear!</p>
+                <div id="sim-map" style="height: 350px; max-height: 50vh; border-radius: 15px; border: 1px solid var(--primary); margin-bottom: 15px;"></div>
+
+                <div class="geo-form" style="margin-bottom: 15px;">
+                    <div>
+                        <label>Initial Speed (km/h)</label>
+                        <input type="number" id="sim-start-speed" value="60">
+                    </div>
+                    <div>
+                        <label>Battery Charge (%)</label>
+                        <input type="number" id="sim-start-charge" value="90">
+                    </div>
+
+                    <div style="grid-column: span 2; display: flex; justify-content: center; margin-top: 15px; margin-bottom: 5px;">
+                        <label style="display: flex; align-items: center; gap: 10px; padding: 12px 24px; background: var(--surface2); border: 1px solid var(--stroke); border-radius: 14px; cursor: pointer; font-size: 14px; font-weight: 500; transition: 0.2s;" onmouseover="this.style.borderColor='var(--primary)'" onmouseout="this.style.borderColor='var(--stroke)'">
+                            <input type="checkbox" id="sim-dynamic-speed" style="accent-color: var(--primary); width: 18px; height: 18px; cursor: pointer;" checked>
+                            <span>Dynamic Speed (±5 km/h fluctuation)</span>
+                        </label>
+                    </div>
+                </div>
+
+                <button id="start-sim-btn" class="main-btn" onclick="startRouteSimFromModal()" style="width: 100%; display:none;">🏁 Start Journey</button>
+            `;
+            showModal(html, '850px');
+
+            let waypoints = [];
+            setTimeout(() => {
+                const simMap = L.map('sim-map').setView(map.getCenter(), map.getZoom());
+                L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(simMap);
+
+                simMap.on('click', async (e) => {
+                    if (waypoints.length >= 2) waypoints = [];
+
+                    waypoints.push(e.latlng);
+                    L.marker(e.latlng).addTo(simMap);
+
+                    if (waypoints.length === 2) {
+                        const url = `https://router.project-osrm.org/route/v1/driving/${waypoints[0].lng},${waypoints[0].lat};${waypoints[1].lng},${waypoints[1].lat}?overview=full&geometries=geojson`;
+                        const r = await appFetch(url);
+                        const data = await r.json();
+
+                        if (data.routes && data.routes.length > 0) {
+                            const route = data.routes[0];
+                            currentRoutePoints = route.geometry.coordinates.map(c => [c[1], c[0]]);
+                            simState.totalDistance = route.distance;
+
+                            L.geoJSON(route.geometry).addTo(simMap);
+                            document.getElementById('start-sim-btn').style.display = 'block';
+                        }
+                    }
+                });
+            }, 300);
+        }
+
+        let simState = {
+            activeIndex: 0,
+            totalPoints: 0,
+            isPaused: false,
+            speed: 60,
+            charge: 90,
+            isDynamic: true,
+            totalDistance: 0,
+            lastUpdateTime: null
+        };
+
+        function updateSimulationSpeed(val) {
+            simState.speed = parseInt(val);
+        }
+
+        function toggleSimulationPause() {
+            simState.isPaused = !simState.isPaused;
+        }
+
+        function openSimStatusModal() {
+            if (!simulationActive) return;
+
+            const remainingPoints = simState.totalPoints - simState.activeIndex;
+            const ratio = remainingPoints / simState.totalPoints;
+            const remainingDistKm = (simState.totalDistance / 1000) * ratio;
+
+            const getEta = (speed) => {
+                const hours = remainingDistKm / speed;
+                const mins = Math.round(hours * 60);
+                return mins > 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${mins} min`;
+            };
+
+            const html = `
+                <h3>Route Management</h3>
+
+                <div style="background: var(--surface); padding: 15px; border-radius: 10px; margin-bottom: 15px; text-align: center;">
+                    <div style="font-size: 12px; color: var(--muted);">Estimated Time Remaining</div>
+                    <div id="modal-eta" style="font-size: 20px; font-weight: bold; color: var(--primary);">${getEta(simState.speed)}</div>
+                    <div style="font-size: 11px; margin-top: 5px;">Dist: ${remainingDistKm.toFixed(1)} km</div>
+                </div>
+
+                <div class="control-row" style="margin-bottom: 20px; flex-direction: column; align-items: stretch; gap: 8px;">
+                    <label style="display: flex; justify-content: space-between;">
+                        <span>Speed</span>
+                        <b><span id="modal-speed-val">${simState.speed}</span> km/h</b>
+                    </label>
+                    <input type="range" min="10" max="250" value="${simState.speed}"
+                           oninput="updateSimulationSpeed(this.value);
+                                    document.getElementById('modal-speed-val').innerText=this.value;
+                                    updateModalEta(${remainingDistKm}, this.value)"
+                           style="width: 100%;">
+                </div>
+
+                <div style="display: flex; gap: 10px;">
+                    <button class="main-btn" onclick="toggleSimulationPause(); closeModal();" style="flex: 1; background: #607d8b;">
+                        ${simState.isPaused ? '▶️ Resume' : '⏸ Pause'}
+                    </button>
+                    <button class="main-btn" onclick="stopSimulation(); closeModal();" style="flex: 1; background: #f44336;">
+                        🛑 Stop
+                    </button>
+                </div>
+            `;
+            showModal(html);
+        }
+
+        function updateModalEta(dist, speed) {
+            const mins = Math.round((dist / speed) * 60);
+            const text = mins > 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${mins} min`;
+            document.getElementById('modal-eta').innerText = text;
+        }
+
+        async function startRouteSim() {
+            if (currentRoutePoints.length === 0) return;
+
+            closeModal();
+            simulationActive = true;
+            simState.isPaused = false;
+            simState.totalPoints = currentRoutePoints.length;
+            simState.activeIndex = 0;
+
+            document.getElementById('sim-progress-block').style.display = 'block';
+
+            const moveNext = async () => {
+                if (!simulationActive) return;
+                if (simState.isPaused) {
+                    setTimeout(moveNext, 1000);
+                    return;
+                }
+
+                if (simState.activeIndex >= simState.totalPoints) {
+                    stopSimulation();
+                    alert("🏁 Journey completed!");
+                    return;
+                }
+
+                const [lat, lon] = currentRoutePoints[simState.activeIndex];
+                const now = Date.now();
+                const shouldUpdate = !simState.lastUpdateTime || (now - simState.lastUpdateTime >= 5000);
+
+                let displaySpeed = simState.speed;
+                if (simState.isDynamic) {
+                    displaySpeed = simState.speed + (Math.random() * 10 - 5);
+                }
+                displaySpeed = Math.max(5, displaySpeed);
+
+                let distanceToNext = 0;
+                let currentHeading = -1.0;
+
+                if (simState.activeIndex < currentRoutePoints.length - 1) {
+                    const [nLat, nLon] = currentRoutePoints[simState.activeIndex + 1];
+                    currentHeading = calculateHeading(lat, lon, nLat, nLon);
+
+                    const R = 6371e3;
+                    const φ1 = lat * Math.PI / 180;
+                    const φ2 = nLat * Math.PI / 180;
+                    const Δφ = (nLat - lat) * Math.PI / 180;
+                    const Δλ = (nLon - lon) * Math.PI / 180;
+                    const a = Math.sin(Δφ / 2) * Math.sin(Δφ / 2) +
+                        Math.cos(φ1) * Math.cos(φ2) *
+                        Math.sin(Δλ / 2) * Math.sin(Δλ / 2);
+                    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+                    distanceToNext = R * c;
+                }
+
+                if (shouldUpdate) {
+                    try {
+                        const payload = {
+                            lat: lat,
+                            lon: lon,
+                            geohash: window.Geohash.encode(lat, lon, 8),
+                            accuracy: 5,
+                            charge: simState.charge,
+                            heading: currentHeading,
+                            speed: displaySpeed/3.6
+                        };
+
+                        await appFetch("/update_geo", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify(payload)
+                        });
+
+                        loadData();
+                        simState.lastUpdateTime = now;
+                    } catch (e) { console.error("Sim error:", e); }
+                }
+
+                simState.activeIndex++;
+                updateProgressUI();
+
+                let delay = (distanceToNext * 3600) / displaySpeed;
+                setTimeout(moveNext, Math.max(50, delay));
+            };
+
+            moveNext();
+        }
+
+        function updateProgressUI() {
+            const percent = Math.round((simState.activeIndex / simState.totalPoints) * 100);
+            document.getElementById('sim-progress-bar').style.width = percent + '%';
+            document.getElementById('sim-percent-text').innerText = percent + '%';
+        }
+
+        function stopSimulation() {
+            simulationActive = false;
+            document.getElementById('sim-progress-block').style.display = 'none';
+        }
+
+        function calculateHeading(lat1, lon1, lat2, lon2) {
+            const dLon = (lon2 - lon1) * Math.PI / 180;
+            const y = Math.sin(dLon) * Math.cos(lat2 * Math.PI / 180);
+            const x = Math.cos(lat1 * Math.PI / 180) * Math.sin(lat2 * Math.PI / 180) -
+                Math.sin(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.cos(dLon);
+            const brng = Math.atan2(y, x) * 180 / Math.PI;
+            return (brng + 360) % 360;
+        }
+
+        function startRouteSimFromModal() {
+            simState.speed = parseInt(document.getElementById('sim-start-speed').value) || 60;
+            simState.charge = parseInt(document.getElementById('sim-start-charge').value) || 90;
+            simState.isDynamic = document.getElementById('sim-dynamic-speed').checked;
+
+            startRouteSim();
+        }
+
+        let _logoClicks = 0;
+        let _logoTimer = null;
+        document.getElementById("logo-title").addEventListener("click", function () {
+            _logoClicks++;
+            clearTimeout(_logoTimer);
+            _logoTimer = setTimeout(() => { _logoClicks = 0; }, 3000);
+            if (_logoClicks >= 10) {
+                _logoClicks = 0;
+                const grp = document.getElementById("secret-btn-group");
+                const isVisible = grp.style.display === "flex";
+                if (!isVisible) {
+                    grp.style.display = "flex";
+                    grp.style.flexDirection = "column";
+                    requestAnimationFrame(() => {
+                        grp.style.opacity = "1";
+                        grp.style.transform = "translateY(0)";
+                    });
+                } else {
+                    grp.style.opacity = "0";
+                    grp.style.transform = "translateY(-8px)";
+                    setTimeout(() => { grp.style.display = "none"; }, 360);
+                }
+            }
+        });
+
+
+
+        function openFullChatsUI() {
+            const html = `
+                <div class="chat-ui-wrapper">
+
+                    <div class="chat-sidebar-full">
+                        <div class="chat-sidebar-header">
+                            <div class="chat-title-row">
+                                <span>Chats</span>
+                                <span aria-hidden="true">📝</span>
+                            </div>
+                            <div class="chat-read-setting">
+                                <label for="send-read-receipts">Mark messages as read</label>
+                                <button type="button" id="send-read-receipts"
+                                    class="switch chat-read-switch${sendReadReceipts ? ' active' : ''}"
+                                    role="switch" aria-checked="${sendReadReceipts}"
+                                    aria-label="Mark messages as read"
+                                    title="Mark messages as read"></button>
+                            </div>
+                        </div>
+                        <div class="chat-list-container" id="chat-list-container">
+
+                        </div>
+                    </div>
+
+
+                    <div class="chat-main-area" id="chat-main-area">
+                        <div style="display:flex; height:100%; align-items:center; justify-content:center; color:gray;">
+                            Select a chat on the left
+                        </div>
+                    </div>
+                </div>
+            `;
+            showModal(html, '95vw', true);
+            const readSwitch = document.getElementById('send-read-receipts');
+            readSwitch.onclick = () => {
+                sendReadReceipts = !sendReadReceipts;
+                readSwitch.classList.toggle('active', sendReadReceipts);
+                readSwitch.setAttribute('aria-checked', String(sendReadReceipts));
+                saveSettings();
+                if (activeChat) receipts(activeChat);
+            };
+            fetchChatList();
+        }
+
+        let stickerRequest;
+        async function ensureStickersLoaded(refresh = false) {
+            if (stickerRequest) return stickerRequest;
+            if (stickersData.length && !refresh) return stickersData;
+            stickerRequest = (async () => {
+                const response = await appFetch("https://raw.githubusercontent.com/elite-nick/blink_friends_tracker/main/stuff/stickers_table.md?t=" + Date.now());
+                if (!response.ok) throw new Error("Could not load MD");
+                const items = [];
+                for (const line of (await response.text()).split('\n')) {
+                    const cells = line.trim().split('|').map(value => value.trim());
+                    if (cells.length < 9 || !/^\d+$/.test(cells[1]) || !/^https?:\/\//.test(cells[7])) continue;
+                    items.push({id:Number(cells[1]), emoji:cells[3], name:cells[4], img:cells[7], audio:cells[8]});
+                }
+                stickersData = items;
+                return items;
+            })();
+            try { return await stickerRequest; }
+            finally { stickerRequest = null; }
+        }
+
+        function handleAudioSelect(input) {
+            if (!input.files || input.files.length === 0 || !currentOpenChatId) return;
+
+            const file = input.files[0];
+            const formData = new FormData();
+            formData.append("file", file);
+            formData.append("actor_id", myCurrentLocation?.id || 0);
+
+            const chat = activeChat;
+            appFetch(`/send_audio/${currentOpenChatId}`, { method: "POST", body: formData })
+            .then(r => r.json())
+            .then(res => {
+                if(res.error) alert("Send failed: " + res.error);
+                else if (activeChat === chat && chat?.key) syncChat(chat,chat.key);
+
+            })
+            .catch(e => alert("Audio upload failed."));
+        }
+
+        let orbSending = false;
+        async function handleOrbSelect(input) {
+            if (!input.files?.length || !currentOpenChatId || orbSending) return;
+            const chatId = currentOpenChatId;
+            const formData = new FormData();
+            formData.append("file", input.files[0]);
+            formData.append("actor_id", myCurrentLocation?.id || 0);
+            input.value = "";
+            orbSending = true;
+            input.disabled = true;
+            const container = document.getElementById("chat-messages-container");
+            const pending = document.createElement("div");
+            pending.className = "msg-row me";
+            pending.innerHTML = '<div class="msg-bubble">⏳ Preparing and sending video message...</div>';
+            container.appendChild(pending);
+            container.scrollTop = container.scrollHeight;
+            try {
+                const r = await appFetch(`/send_orb/${chatId}`, { method: "POST", body: formData });
+                let res;
+                try { res = await r.json(); }
+                catch (_) { throw new Error(`Invalid server response (HTTP ${r.status}). Check the chat before retrying.`); }
+                if (!r.ok || res.error || !res.success) {
+                    throw new Error(res.error || `Delivery was not confirmed (HTTP ${r.status})`);
+                }
+                if (currentOpenChatId === chatId && activeChat?.key) {
+                    if (res.event?.action_data?.orb_media?.original) applyEvent(activeChat,res.event);
+                    else await syncChat(activeChat,activeChat.key);
+                }
+            } catch (e) {
+                alert("Video message delivery failed: " + e.message);
+            } finally {
+                pending.remove();
+                orbSending = false;
+                input.disabled = false;
+
+            }
+        }
+
+        window.addEventListener('DOMContentLoaded',()=>{setupAccounts(); if(pageAccount) loadData();});
+</script>
+    <script src="/static/chat.js?v=accounts3"></script>
+<script src="/static/timeline.js?v=accounts3"></script>
+</body>
+
+</html>
