@@ -1,0 +1,5 @@
+flask>=3.0
+requests>=2.31
+websocket-client>=1.6
+pydub>=0.25
+audioop-lts>=0.2.1; python_version >= "3.13"
